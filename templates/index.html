@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 640px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    h1 { font-size: 1.75rem; margin-bottom: 1.25rem; }
+    h2 { font-size: 1.25rem; margin-top: 2rem; margin-bottom: 0.75rem; }
+
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: flex-end;
+      background: #fff;
+      padding: 1.25rem;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    label { font-size: 0.875rem; font-weight: 600; }
+
+    input[type="number"],
+    select {
+      padding: 0.4rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 1rem;
+      width: 9rem;
+    }
+
+    button {
+      padding: 0.45rem 1.25rem;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+
+    #result {
+      margin-top: 1rem;
+      min-height: 1.5rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    #result.error { color: #dc2626; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+    }
+
+    th, td {
+      padding: 0.55rem 0.75rem;
+      text-align: left;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    th { background: #f9fafb; font-weight: 700; }
+    tr:last-child td { border-bottom: none; }
+
+    #history-body tr:nth-child(even) { background: #f9fafb; }
+  </style>
+</head>
+<body>
+
+  <h1>Calculator</h1>
+
+  <form id="calc-form" novalidate>
+    <div class="field">
+      <label for="input-a">A</label>
+      <input id="input-a" name="a" type="number" step="any" required placeholder="0" />
+    </div>
+
+    <div class="field">
+      <label for="input-op">Operation</label>
+      <select id="input-op" name="op">
+        <option value="add">Add (+)</option>
+        <option value="subtract">Subtract (−)</option>
+        <option value="multiply">Multiply (×)</option>
+        <option value="divide">Divide (÷)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="input-b">B</label>
+      <input id="input-b" name="b" type="number" step="any" required placeholder="0" />
+    </div>
+
+    <button type="submit">Calculate</button>
+  </form>
+
+  <div id="result"></div>
+
+  <h2>History</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Op</th>
+        <th>A</th>
+        <th>B</th>
+        <th>Result</th>
+        <th>Calculated at</th>
+      </tr>
+    </thead>
+    <tbody id="history-body">
+      <tr><td colspan="6">No calculations yet.</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    const form        = document.getElementById('calc-form');
+    const resultDiv   = document.getElementById('result');
+    const historyBody = document.getElementById('history-body');
+
+    function formatNumber(n) {
+      // Display integers without a trailing ".0"
+      return Number.isInteger(n) ? String(n) : String(n);
+    }
+
+    function renderHistory(rows) {
+      if (rows.length === 0) {
+        historyBody.innerHTML = '<tr><td colspan="6">No calculations yet.</td></tr>';
+        return;
+      }
+      historyBody.innerHTML = rows.map(row => `
+        <tr>
+          <td>${row.id}</td>
+          <td>${row.op}</td>
+          <td>${formatNumber(row.a)}</td>
+          <td>${formatNumber(row.b)}</td>
+          <td>${formatNumber(row.result)}</td>
+          <td>${row.created_at}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadHistory() {
+      try {
+        const response = await fetch('/history');
+        const rows = await response.json();
+        renderHistory(rows);
+      } catch (err) {
+        console.error('Failed to load history:', err);
+      }
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const a  = parseFloat(document.getElementById('input-a').value);
+      const b  = parseFloat(document.getElementById('input-b').value);
+      const op = document.getElementById('input-op').value;
+
+      resultDiv.className = '';
+      resultDiv.textContent = '';
+
+      try {
+        const response = await fetch('/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ op, a, b }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          resultDiv.className = 'error';
+          resultDiv.textContent = `Error: ${data.error}`;
+          return;
+        }
+
+        resultDiv.textContent = `Result: ${formatNumber(data.result)}`;
+        await loadHistory();
+      } catch (err) {
+        resultDiv.className = 'error';
+        resultDiv.textContent = 'Network error. Please try again.';
+        console.error(err);
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadHistory);
+  </script>
+
+</body>
+</html>
