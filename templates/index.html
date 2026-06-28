@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 720px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #f5f5f5;
+      color: #222;
+    }
+
+    h1 { margin-bottom: 1.5rem; }
+
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: flex-end;
+      background: #fff;
+      padding: 1.25rem;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    label { font-size: 0.85rem; font-weight: 600; }
+
+    input[type="number"], select {
+      padding: 0.45rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 1rem;
+      width: 120px;
+    }
+
+    select { width: 140px; }
+
+    button {
+      padding: 0.5rem 1.2rem;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    button:hover { background: #1d4ed8; }
+
+    #result {
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    #result.ok   { background: #dcfce7; color: #166534; }
+    #result.err  { background: #fee2e2; color: #991b1b; }
+
+    h2 { margin-top: 2rem; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    }
+
+    th, td {
+      padding: 0.6rem 0.9rem;
+      text-align: left;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    th { background: #f9fafb; font-size: 0.85rem; text-transform: uppercase; letter-spacing: .04em; }
+
+    tr:last-child td { border-bottom: none; }
+
+    #history-body tr:hover { background: #f0f9ff; }
+
+    #no-history { color: #6b7280; font-style: italic; padding: 0.75rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Calculator</h1>
+
+  <form id="calc-form" novalidate>
+    <div class="field">
+      <label for="input-a">A</label>
+      <input id="input-a" name="a" type="number" step="any" placeholder="0" required />
+    </div>
+
+    <div class="field">
+      <label for="input-op">Operation</label>
+      <select id="input-op" name="op">
+        <option value="add">Add (+)</option>
+        <option value="subtract">Subtract (−)</option>
+        <option value="multiply">Multiply (×)</option>
+        <option value="divide">Divide (÷)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="input-b">B</label>
+      <input id="input-b" name="b" type="number" step="any" placeholder="0" required />
+    </div>
+
+    <button type="submit">Calculate</button>
+  </form>
+
+  <div id="result" role="status" aria-live="polite"></div>
+
+  <h2>History</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Operation</th>
+        <th>A</th>
+        <th>B</th>
+        <th>Result</th>
+        <th>Time</th>
+      </tr>
+    </thead>
+    <tbody id="history-body"></tbody>
+  </table>
+
+  <script>
+    const OP_LABELS = {
+      add:      'Add',
+      subtract: 'Subtract',
+      multiply: 'Multiply',
+      divide:   'Divide',
+    };
+
+    async function loadHistory() {
+      const tbody = document.getElementById('history-body');
+      try {
+        const response = await fetch('/history');
+        const records = await response.json();
+
+        if (records.length === 0) {
+          tbody.innerHTML = '<tr><td id="no-history" colspan="6">No calculations yet.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = records.map(row => `
+          <tr>
+            <td>${row.id}</td>
+            <td>${OP_LABELS[row.op] ?? row.op}</td>
+            <td>${row.a}</td>
+            <td>${row.b}</td>
+            <td>${row.result}</td>
+            <td>${row.created_at}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="6">Failed to load history.</td></tr>';
+      }
+    }
+
+    document.getElementById('calc-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const resultDiv = document.getElementById('result');
+      const a = parseFloat(document.getElementById('input-a').value);
+      const b = parseFloat(document.getElementById('input-b').value);
+      const op = document.getElementById('input-op').value;
+
+      if (isNaN(a) || isNaN(b)) {
+        resultDiv.textContent = 'Please enter valid numbers for A and B.';
+        resultDiv.className = 'err';
+        resultDiv.style.display = 'block';
+        return;
+      }
+
+      try {
+        const response = await fetch('/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ op, a, b }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          resultDiv.textContent = `Result: ${data.result}`;
+          resultDiv.className = 'ok';
+        } else {
+          resultDiv.textContent = `Error: ${data.error}`;
+          resultDiv.className = 'err';
+        }
+      } catch (err) {
+        resultDiv.textContent = 'Network error — could not reach the server.';
+        resultDiv.className = 'err';
+      }
+
+      resultDiv.style.display = 'block';
+      await loadHistory();
+    });
+
+    document.addEventListener('DOMContentLoaded', loadHistory);
+  </script>
+</body>
+</html>
