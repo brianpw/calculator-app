@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Calculator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main>
+        <h1>Calculator</h1>
+
+        <form id="calc-form">
+            <input type="number" id="operand-a" step="any" placeholder="a" required>
+            <select id="operation">
+                <option value="add">add</option>
+                <option value="subtract">subtract</option>
+                <option value="multiply">multiply</option>
+                <option value="divide">divide</option>
+            </select>
+            <input type="number" id="operand-b" step="any" placeholder="b" required>
+            <button type="submit">Calculate</button>
+        </form>
+
+        <p id="result" class="result"></p>
+
+        <h2>History</h2>
+        <table id="history">
+            <thead>
+                <tr>
+                    <th>id</th>
+                    <th>op</th>
+                    <th>a</th>
+                    <th>b</th>
+                    <th>result</th>
+                    <th>created_at</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </main>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
