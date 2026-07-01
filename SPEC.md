@@ -1,77 +1,58 @@
-# Calculator App — Test Project Design
+# Calculator App
 
-**Date:** 2026-06-27  
-**Purpose:** Standalone target project for exercising the harness CLI end-to-end. The harness reads the spec and builds all application code from scratch.
-
----
-
-## Context
-
-The harness needs a real target project to run against during development and testing. This project provides a minimal but realistic target: a Python web app with a database, a REST API, and an HTML frontend. It is intentionally simple so the harness output is the only variable under test.
+A minimal Flask + SQLite web calculator that performs basic arithmetic, persists every calculation, and displays the history in the browser. This document is the blueprint the harness builds the full application from.
 
 ---
 
-## Repository
+## Tech Stack
 
-- **Repo:** `brianpw/calculator-app` (new GitHub repo, separate from the harness repo)
-- **Branch:** `main` stays as the empty scaffold permanently
-- The harness clones the repo, builds the app on a feature branch, and opens a PR
-- Resetting the repo for a new test run means closing the PR — `main` is always clean
-
----
-
-## Scaffold (What We Create)
-
-Four files only — no source code, no folders:
-
-```
-calculator-app/
-  SPEC.md          ← blueprint the harness builds from
-  README.md        ← one-paragraph description
-  .gitignore       ← standard Python ignores
-  pyproject.toml   ← minimal stub (name, version, Python constraint)
-```
-
----
-
-## SPEC.md Contents (What the Harness Builds)
-
-### Tech Stack
 - Python 3.12+
 - Flask (web framework)
-- sqlite3 (stdlib — no ORM)
-- Vanilla HTML/CSS/JavaScript (no frontend framework)
+- `sqlite3` (Python standard library — no ORM)
+- Vanilla HTML / CSS / JavaScript (no frontend framework, no build tooling)
 
-### API Endpoints
+---
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/calculate` | Perform a calculation, store result, return `{"result": <number>}` |
-| `GET`  | `/history`   | Return JSON array of all past calculations |
-| `GET`  | `/`          | Serve the HTML page |
+## API Endpoints
 
-**POST /calculate request body:**
+| Method | Path         | Description                                                        |
+|--------|--------------|--------------------------------------------------------------------|
+| `POST` | `/calculate` | Perform a calculation, persist it, and return `{"result": <number>}` |
+| `GET`  | `/history`   | Return a JSON array of all past calculations, newest first         |
+| `GET`  | `/`          | Serve the HTML page                                                |
+
+---
+
+## Request / Response Contracts
+
+### `POST /calculate`
+
+**Request body:**
 ```json
 {"op": "add|subtract|multiply|divide", "a": <number>, "b": <number>}
 ```
 
-**POST /calculate response:**
+**Success response:**
 ```json
 {"result": <number>}
 ```
 
-**POST /calculate error response (divide by zero):**
+**Error response — divide by zero:**
 ```json
 {"error": "division by zero"}
 ```
-HTTP status 400.
+Returned with HTTP status `400`.
 
-**GET /history response** (newest first):
+### `GET /history`
+
+Returns a JSON array of all calculations, **newest first**. Each item has the shape:
 ```json
-[{"id": 1, "op": "add", "a": 2.0, "b": 3.0, "result": 5.0, "created_at": "..."}]
+{"id": 1, "op": "add", "a": 2.0, "b": 3.0, "result": 5.0, "created_at": "..."}
 ```
 
-### Database
+---
+
+## Database
 
 - Single SQLite file: `calculator.db`
 - One table:
@@ -87,27 +68,20 @@ CREATE TABLE calculations (
 );
 ```
 
-### HTML Page (`/`)
-
-- Form with two number inputs, an operation dropdown (add / subtract / multiply / divide), and a Calculate button
-- On submit: calls `POST /calculate` via `fetch`, displays result inline (no page reload)
-- Below the form: a table of calculation history loaded from `GET /history` on page load and refreshed after each calculation (newest first)
-
 ---
 
-## Harness Workflow
+## HTML Page (`/`)
 
-1. Harness clones `brianpw/calculator-app`
-2. Reads `SPEC.md` as the pipeline's Spec input
-3. Pipeline agents write all application code
-4. Harness commits to a feature branch and opens a PR against `calculator-app`
+- A form with two number inputs, an operation dropdown (add / subtract / multiply / divide), and a Calculate button.
+- On submit, the page calls `POST /calculate` via `fetch` and displays the result inline, without a page reload.
+- Below the form, a table of calculation history loaded from `GET /history` on page load and refreshed after each calculation (newest first).
 
 ---
 
 ## Out of Scope
 
-- Tests in the scaffold (no `tests/` directory, no pytest)
-- CI/CD in the calculator repo (no `.github/workflows/`)
+- Tests (no `tests/` directory, no pytest)
+- CI/CD (no `.github/workflows/`)
 - Docker or containerization
 - Authentication or user accounts
 - Error handling beyond what Flask provides by default
