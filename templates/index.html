@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 720px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color: #1a1a1a;
+      background: #f5f5f5;
+    }
+
+    h1 { margin-bottom: 1.5rem; }
+
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: flex-end;
+      background: #fff;
+      padding: 1.25rem;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    input[type="number"],
+    select {
+      padding: 0.5rem 0.625rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 1rem;
+      width: 120px;
+    }
+
+    select { width: 130px; }
+
+    button[type="submit"] {
+      padding: 0.5rem 1.25rem;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 1rem;
+      cursor: pointer;
+      height: 2.25rem;
+    }
+
+    button[type="submit"]:hover { background: #1d4ed8; }
+
+    #result-display {
+      margin-top: 1rem;
+      font-size: 1.1rem;
+      min-height: 1.5rem;
+    }
+
+    #result-display.error { color: #dc2626; }
+    #result-display.success { color: #16a34a; }
+
+    h2 { margin-top: 2rem; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+    }
+
+    th, td {
+      padding: 0.65rem 0.875rem;
+      text-align: left;
+      border-bottom: 1px solid #e5e5e5;
+    }
+
+    th {
+      background: #f0f0f0;
+      font-weight: 600;
+      font-size: 0.875rem;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #fafafa; }
+
+    #no-history {
+      padding: 1rem;
+      color: #888;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Calculator</h1>
+
+  <form id="calc-form">
+    <label>
+      A
+      <input type="number" id="input-a" step="any" required />
+    </label>
+
+    <label>
+      Operation
+      <select id="input-op">
+        <option value="add">add</option>
+        <option value="subtract">subtract</option>
+        <option value="multiply">multiply</option>
+        <option value="divide">divide</option>
+      </select>
+    </label>
+
+    <label>
+      B
+      <input type="number" id="input-b" step="any" required />
+    </label>
+
+    <button type="submit">Calculate</button>
+  </form>
+
+  <p id="result-display"></p>
+
+  <h2>History</h2>
+  <table id="history-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Op</th>
+        <th>A</th>
+        <th>B</th>
+        <th>Result</th>
+        <th>Created At</th>
+      </tr>
+    </thead>
+    <tbody id="history-body"></tbody>
+  </table>
+
+  <script>
+    const resultDisplay = document.getElementById('result-display');
+    const historyBody   = document.getElementById('history-body');
+
+    function buildRow(item) {
+      const tr = document.createElement('tr');
+      [item.id, item.op, item.a, item.b, item.result, item.created_at].forEach(function (val) {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.appendChild(td);
+      });
+      return tr;
+    }
+
+    function loadHistory() {
+      fetch('/history')
+        .then(function (res) { return res.json(); })
+        .then(function (items) {
+          historyBody.innerHTML = '';
+          if (items.length === 0) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 6;
+            td.id = 'no-history';
+            td.textContent = 'No calculations yet.';
+            tr.appendChild(td);
+            historyBody.appendChild(tr);
+            return;
+          }
+          items.forEach(function (item) {
+            historyBody.appendChild(buildRow(item));
+          });
+        })
+        .catch(function () {
+          historyBody.innerHTML = '<tr><td colspan="6">Failed to load history.</td></tr>';
+        });
+    }
+
+    document.getElementById('calc-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+
+      const a  = parseFloat(document.getElementById('input-a').value);
+      const op = document.getElementById('input-op').value;
+      const b  = parseFloat(document.getElementById('input-b').value);
+
+      fetch('/calculate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: op, a: a, b: b }),
+      })
+        .then(function (res) {
+          return res.json().then(function (data) {
+            return { ok: res.ok, data: data };
+          });
+        })
+        .then(function (payload) {
+          if (payload.ok) {
+            resultDisplay.className = 'success';
+            resultDisplay.textContent = 'Result: ' + payload.data.result;
+            loadHistory();
+          } else {
+            resultDisplay.className = 'error';
+            resultDisplay.textContent = 'Error: ' + (payload.data.error || 'unknown error');
+          }
+        })
+        .catch(function () {
+          resultDisplay.className = 'error';
+          resultDisplay.textContent = 'Error: network failure';
+        });
+    });
+
+    document.addEventListener('DOMContentLoaded', loadHistory);
+  </script>
+</body>
+</html>
