@@ -1,0 +1,26 @@
+[project]
+name = "calculator-app"
+version = "0.1.0"
+description = "A small Flask calculator with persisted calculation history."
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["calculator*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Import the calculator package straight from the repo root so the test suite
+# runs without requiring an editable install first.
+pythonpath = ["."]
