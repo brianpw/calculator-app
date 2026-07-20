@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, jsonify, render_template, request
 
 from calculator.db import (
     fetch_calculations,
@@ -12,6 +12,7 @@ from calculator.db import (
     insert_calculation,
 )
 from calculator.operations import (
+    OPERATION_NAMES,
     DivisionByZeroError,
     UnknownOperationError,
     apply_operation,
@@ -67,6 +68,16 @@ def register_routes(app: Flask) -> None:
     Parameters:
     app (Flask): The application to register routes on.
     """
+
+    @app.get("/")
+    def index() -> str:
+        """Serve the single-page calculator UI.
+
+        The operation list is passed from OPERATIONS rather than hard-coded
+        in the template, so the dropdown cannot drift from the operations
+        the API actually accepts.
+        """
+        return render_template("index.html", operation_names=OPERATION_NAMES)
 
     @app.post("/calculate")
     def calculate() -> Tuple[Response, int]:

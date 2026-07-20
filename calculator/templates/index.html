@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calculator - Home - Calculator App</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='style.css') }}"
+    />
+  </head>
+  <body>
+    <header>
+      <a href="#maincontent" class="skip-link">Skip to main content</a>
+    </header>
+
+    <main id="maincontent" tabindex="-1">
+      <h1>Calculator</h1>
+
+      <section aria-labelledby="calculate-heading">
+        <h2 id="calculate-heading">New calculation</h2>
+
+        <form id="calculator-form" novalidate>
+          <div class="field">
+            <label for="operand-a">First number</label>
+            <input
+              type="number"
+              id="operand-a"
+              name="a"
+              step="any"
+              required
+              aria-required="true"
+            />
+          </div>
+
+          <div class="field">
+            <label for="operation">Operation</label>
+            <select id="operation" name="op" required aria-required="true">
+              {% for operation_name in operation_names %}
+              <option value="{{ operation_name }}">{{ operation_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="operand-b">Second number</label>
+            <input
+              type="number"
+              id="operand-b"
+              name="b"
+              step="any"
+              required
+              aria-required="true"
+            />
+          </div>
+
+          <button type="submit">Calculate</button>
+        </form>
+
+        <p id="result" class="result" role="status" aria-live="polite"></p>
+      </section>
+
+      <section aria-labelledby="history-heading">
+        <h2 id="history-heading">History</h2>
+
+        <table id="history-table">
+          <caption class="sr-only">
+            Past calculations, newest first
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Operation</th>
+              <th scope="col">First number</th>
+              <th scope="col">Second number</th>
+              <th scope="col">Result</th>
+              <th scope="col">Recorded at</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+
+        <p
+          id="history-message"
+          class="status-message"
+          role="status"
+          aria-live="polite"
+          hidden
+        >
+          No calculations yet.
+        </p>
+      </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>
