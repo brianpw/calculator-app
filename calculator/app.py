@@ -5,7 +5,12 @@ from typing import Any, Dict, Optional, Tuple
 
 from flask import Flask, Response, jsonify, request
 
-from calculator.db import get_database_path, init_db, insert_calculation
+from calculator.db import (
+    fetch_calculations,
+    get_database_path,
+    init_db,
+    insert_calculation,
+)
 from calculator.operations import (
     DivisionByZeroError,
     UnknownOperationError,
@@ -76,11 +81,34 @@ def register_routes(app: Flask) -> None:
         ) as error:
             return jsonify({"error": str(error)}), BAD_REQUEST
 
-        database_path = get_database_path()
-        init_db(database_path)
+        database_path = prepared_database_path()
         insert_calculation(database_path, op, a, b, result)
 
         return jsonify({"result": result}), 200
+
+    @app.get("/history")
+    def history() -> Tuple[Response, int]:
+        """Return every stored calculation as a JSON array, newest first."""
+        calculations = fetch_calculations(prepared_database_path())
+
+        return jsonify(calculations), 200
+
+
+def prepared_database_path() -> str:
+    """
+    Resolve the configured database path and ensure its schema exists.
+
+    Initialising here rather than in create_app keeps the factory free of
+    filesystem side effects, so merely building an app in a test does not
+    create a database file. init_db is idempotent, making the repeated call
+    safe.
+
+    Returns:
+    str: Path to a database file whose calculations table is ready to use.
+    """
+    database_path = get_database_path()
+    init_db(database_path)
+    return database_path
 
 
 def read_calculation_request() -> Tuple[str, float, float]:
