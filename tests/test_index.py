@@ -1,5 +1,6 @@
 """Tests for the HTML frontend served at GET /."""
 
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -13,6 +14,29 @@ EXPECTED_OPERATIONS = ["add", "subtract", "multiply", "divide"]
 APP_JS_PATH = (
     Path(__file__).resolve().parent.parent / "calculator" / "static" / "app.js"
 )
+
+
+def js_function_body(source, name):
+    """Return the body of the named JavaScript function.
+
+    Scoping assertions to one function is what separates "this token exists
+    somewhere in the file" from "this function does this". There is no DOM
+    harness in scope, so the script is read as text; brace matching keeps
+    that reading structural rather than dependent on exact formatting.
+    """
+    signature = re.search(rf"function\s+{name}\s*\([^)]*\)\s*{{", source)
+    assert signature is not None, f"app.js defines no function {name}"
+
+    depth = 0
+    for index in range(signature.end() - 1, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[signature.end() : index]
+
+    raise AssertionError(f"unbalanced braces in function {name}")
 
 
 class MarkupIndex(HTMLParser):
@@ -139,19 +163,26 @@ def test_static_app_js_is_served(client):
 
 
 def test_app_js_posts_to_calculate(app_js_source):
-    """The script submits calculations to POST /calculate."""
-    assert 'fetch("/calculate"' in app_js_source
-    assert 'method: "POST"' in app_js_source
+    """One request in the submit path targets /calculate with POST."""
+    body = js_function_body(app_js_source, "submitCalculation")
+
+    assert re.search(r'fetch\(\s*"/calculate"', body)
+    assert re.search(r'method:\s*"POST"', body)
+    assert body.count("fetch(") == 1
 
 
 def test_app_js_fetches_history(app_js_source):
-    """The script loads the history endpoint."""
-    assert 'fetch("/history")' in app_js_source
+    """The history loader requests /history."""
+    body = js_function_body(app_js_source, "loadHistory")
+
+    assert re.search(r'fetch\(\s*"/history"\s*\)', body)
 
 
 def test_app_js_prevents_default_form_submission(app_js_source):
     """The submit handler stops the browser reloading the page."""
-    assert "event.preventDefault()" in app_js_source
+    body = js_function_body(app_js_source, "handleSubmit")
+
+    assert re.search(r"\.preventDefault\(\)", body)
 
 
 def test_app_js_treats_a_blank_operand_as_invalid(app_js_source):
@@ -160,22 +191,31 @@ def test_app_js_treats_a_blank_operand_as_invalid(app_js_source):
     Number("") is 0, so reading the field with Number alone would submit a
     calculation the user never entered.
     """
-    assert "function parseOperand" in app_js_source
-    assert 'trimmed === "" ? Number.NaN : Number(trimmed)' in app_js_source
-    assert "Number(data.get(" not in app_js_source
+    parse_body = js_function_body(app_js_source, "parseOperand")
+    read_body = js_function_body(app_js_source, "readFormValues")
+
+    assert re.search(r'==\s*""|""\s*==', parse_body)
+    assert "Number.NaN" in parse_body
+    assert read_body.count("parseOperand(") == 2
+    assert "Number(data.get(" not in read_body
 
 
 def test_app_js_blocks_submission_of_invalid_operands(app_js_source):
-    """The submit handler returns before posting non-finite operands."""
-    assert "Number.isFinite(payload.a)" in app_js_source
-    assert "Number.isFinite(payload.b)" in app_js_source
-    assert "if (!hasValidOperands(payload)) {" in app_js_source
+    """The submit handler validates operands before posting them."""
+    validator_body = js_function_body(app_js_source, "hasValidOperands")
+    submit_body = js_function_body(app_js_source, "handleSubmit")
+
+    assert "Number.isFinite(payload.a)" in validator_body
+    assert "Number.isFinite(payload.b)" in validator_body
+    assert "hasValidOperands(" in submit_body
+    assert submit_body.index("hasValidOperands(") < submit_body.index(
+        "submitCalculation("
+    )
 
 
 def test_app_js_reports_history_failures_outside_the_result(app_js_source):
     """A failed history refresh must not overwrite a successful result."""
-    refresh_body = app_js_source.split("async function refreshHistory")[1]
-    refresh_body = refresh_body.split("async function submitCalculation")[0]
+    refresh_body = js_function_body(app_js_source, "refreshHistory")
 
     assert "showHistoryMessage(HISTORY_ERROR_MESSAGE" in refresh_body
     assert "showResult(" not in refresh_body

@@ -116,7 +116,7 @@ async function handleSubmit(event) {
   }
 
   if (!outcome.ok) {
-    showResult(outcome.body.error, "error");
+    showResult(outcome.body.error ?? GENERIC_ERROR_MESSAGE, "error");
     return;
   }
 

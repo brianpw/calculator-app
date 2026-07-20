@@ -35,15 +35,17 @@ def test_calculate_add_returns_sum(client):
     assert response.get_json() == {"result": 5.0}
 
 
-@pytest.mark.parametrize(
-    ("op", "a", "b", "expected"),
-    [
-        ("add", 2, 3, 5.0),
-        ("subtract", 9, 4, 5.0),
-        ("multiply", 6, 7, 42.0),
-        ("divide", 9, 4, 2.25),
-    ],
-)
+# One case per supported operation. test_calculate_covers_all_declared_
+# operations asserts this list stays in step with OPERATION_NAMES.
+OPERATION_CASES = [
+    ("add", 2, 3, 5.0),
+    ("subtract", 9, 4, 5.0),
+    ("multiply", 6, 7, 42.0),
+    ("divide", 9, 4, 2.25),
+]
+
+
+@pytest.mark.parametrize(("op", "a", "b", "expected"), OPERATION_CASES)
 def test_calculate_supports_every_operation(client, op, a, b, expected):
     """Each supported operation returns its correct arithmetic result."""
     response = post_calculation(client, {"op": op, "a": a, "b": b})
@@ -53,7 +55,14 @@ def test_calculate_supports_every_operation(client, op, a, b, expected):
 
 
 def test_calculate_covers_all_declared_operations():
-    """The parametrised cases above exercise every declared operation."""
+    """The parametrised cases above exercise every declared operation.
+
+    Adding an operation without a case here fails rather than shipping
+    untested arithmetic.
+    """
+    covered_operations = {case[0] for case in OPERATION_CASES}
+
+    assert covered_operations == set(OPERATION_NAMES)
     assert set(OPERATION_NAMES) == {"add", "subtract", "multiply", "divide"}
 
 

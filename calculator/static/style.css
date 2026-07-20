@@ -5,6 +5,7 @@
   --color-muted: #4d4d4d;
   --color-border: #d0d7de;
   --color-accent: #0969da;
+  --color-accent-hover: #0757b3;
   --color-accent-text: #ffffff;
   --color-focus: #0969da;
   --color-danger: #cf222e;
@@ -93,8 +94,8 @@ button {
 }
 
 button:hover {
-  background-color: #0757b3;
-  border-color: #0757b3;
+  background-color: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
 }
 
 :focus-visible {
@@ -112,10 +113,6 @@ button:hover {
 
 .result[data-state="error"] {
   color: var(--color-danger);
-}
-
-.muted {
-  color: var(--color-muted);
 }
 
 .status-message {
